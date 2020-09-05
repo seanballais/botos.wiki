@@ -3,7 +3,7 @@
 At the moment, only installation/deployment to Linux machines is currently supported. Installation may differ from distro to distro. You may run Botos on Windows and macOS, but there may be additional steps needed that are not provided here.
 
 # Prerequisites
-Botos depends on PostgreSQL 11, Python 3.5, and Pipenv. Additionally, Nginx (or Apache 2, if you prefer, but we'll use Nginx) and Gunicorn are required as well. As such, installing those is required. It is possible for Botos to run using a different version of PostgreSQL and Python 3, but results may vary and success is not guaranteed.
+Botos depends on PostgreSQL 11, Python 3.5, and Pipenv. Additionally, Nginx (or Apache 2, if you prefer, but we'll use Nginx) is required as well. As such, installing those is required. Gunicorn is needed too, but installing the project dependencies (via `pipenv install`) will also install it. So, no need to download and install Gunicorn on your own (And you shouldn't! Problems may arise if you have a system-wide installation of Gunicorn while having a copy of it installed in the virtual environment you're using for Botos.). It is possible for Botos to run using a different version of PostgreSQL and Python 3, but results may vary and success is not guaranteed.
 
 When installing Python 3.5, it is recommended that you use `pyenv`, so that we can use the specified version, and not cause any problems resulting from installing Python 3.5 via the system package manager if the Python version provided is not version 3.5. PostgreSQL 11 must also be set up, and a database and user must also be created for use by Botos.
 
@@ -30,11 +30,16 @@ The next step is to set-up the environment variables that Botos requires. The fo
  * `BOTOS_SECRET_KEY` - a random string that is used as a secret key by Botos for security purposes
  * `BOTOS_ALLOWED_HOSTS` - a comma-separated list of server addresses that can interact with Botos (e.g. `localhost`, `www.example.com`). Learn more about allowed hosts [here](https://docs.djangoproject.com/en/2.2/ref/settings/#allowed-hosts).
  * `BOTOS_STATIC_ROOT` - set the value of this to `/path/to/Botos/copy/botos/templates/default/static/`
- * `BOTOS_MEDIA_ROOT` - set the value of this to `/path/to/Botos/copy/botos/media`
+ * `BOTOS_MEDIA_ROOT` - set the value of this to `/path/to/Botos/copy/botos/media/`
 
-It is recommended to set the environment variables in a file, and having the file sourced on start-up. This way, you no longer need to export the environment variables every time you start the machine where you installed Botos. The file can be sourced automatically on start-up by adding the line `source /path/to/environment/file` to the shell environment file (e.g. `.bashrc` in Bash, and `.zshenv` in ZSH). A sample environment file is provided in [`botos/env/botos.env.sample`](https://github.com/seanballais/botos/blob/master/botos/env/botos.env.sample).
+We must set the environment variables in a file. Later, we will configure Gunicorn to obtain environment variables from this file. A sample environment file is provided in [`botos/env/botos.env.sample`](https://github.com/seanballais/botos/blob/master/botos/env/botos.env.sample). Copy the sample file to the same directory where it is stored, and name the copy, `botos.env`. Modify the file copy with the appropriate values.
 
-Once you have set-up the environment files, you should create an admin user. Just run:
+Once you have set-up the environment files, you should configure the PostgreSQL database. Run:
+
+    $ python manage.py makemigrations
+    $ python manage.py migrate
+
+After that, create an admin user. Just run:
 
     $ python manage.py createsuperuser
 
@@ -44,10 +49,109 @@ At this point, start a Botos development server to check that we have the system
 
     $ python manage.py runserver
 
-You can access Botos via `http://localhost:8000` by default. Note that this development server must not be used during an actual election, as it is only designed for development purposes and cannot handle the load of many voters accessing Botos.
+You can access Botos via `http://localhost:8000`. If you accessed the page successfully, you can login to the admin page by entering your admin details in the login page. Note that this development server must not be used during an actual election, as it is only designed for development purposes and cannot handle the load of many voters accessing Botos.
 
-Once we have confirmed that Botos is running properly, we will now configure it so that it is ready for use in the real world.
+Once we have confirmed that Botos is running properly, we will now configure it so that it is ready for use in production.
 
-<WIP>
+Next step is to create a systemd socket. A systemd socket simply listens for any connections to an IP address and port, or a UNIX domain socket. When there is a connection, the daemon the socket is for is started and the connection handed to it. We can create a socket for Botos by doing first creating a file for the systemd socket.
+
+    $ sudo nano /etc/systemd/system/botos-gunicorn.socket
+
+Inside the file, write the following:
+
+    [Unit]
+    Description=Gunicorn socket for Botos.
+
+    [Socket]
+    ListenStream=/run/botos-gunicorn.sock
+
+    [Install]
+    WantedBy=sockets.target
+
+Save the file and close the editor afterwards.
+
+We'll create the systemd service next. A systemd service executes and keeps tracks of programs, and daemons. We can create a service for Botos by creating a file for the systemd service.
+
+    $ sudo nano /etc/systemd/system/botos-gunicorn.service
+
+Inside the file, write the following:
+
+    [Unit]
+    Description=Gunicorn dameon for Botos.
+    Requires=botos-gunicorn.socket
+    After=network.target
+
+    [Service]
+    User=<username>
+    Group=www-data
+    WorkingDirectory=/path/to/Botos/copy/
+    ExecStart=/path/to/Botos/virtual/environment/bin/gunicorn \
+              --access-logfile /path/to/Botos/copy/botos/access.log \
+              --error-logfile /path/to/Botos/copy/botos/error.log \
+              --workers 3 \
+              --bind unix:/run/botos-gunicorn.sock \
+              botos.wsgi:application
+    EnvironmentFile=/path/to/Botos/copy/botos/env/botos.env
+
+    [Install]
+    WantedBy=multi-user.target
+
+You can learn more about systemd sockets and services [here](https://unix.stackexchange.com/a/159488).
+
+Note that in the configuration above, we have specified that Gunicorn must have 3 workers (via `--workers 3`). The number of workers you specify will depend on your hardware. As per the [Gunicorn documentation on workers](https://docs.gunicorn.org/en/19.3/design.html#how-many-workers), the recommended number of workers is `2n + 1`, where `n` is the number of CPU cores you have. This is merely an approximation. The documentation also suggests adjusting the number of workers based on the TTIN and TTOU signals while Botos is under load.
+
+You can find the path of the virtual environment used by Botos by running
+
+    $ pipenv --venv
+
+while the Botos virtual environment is active.
+
+After configuring the service file, save it and close the editor. At this point, we should test our configured files so that we can be sure that we have configured them properly. We will first start and enable the socket by running:
+
+    $ sudo systemctl start botos-gunicorn.socket
+    $ sudo systemctl enable botos-gunicorn.socket
+
+If a connection is made to the socket, the service will be started. We can confirm that the socket has started successfully by running:
+
+    $ sudo systemctl status botos-gunicorn.socket
+
+To test that the socket activates the service, we first run:
+
+    $ curl --unix-socket /run/botos-gunicorn.sock localhost
+
+If we have configured everything correctly, we should receive an HTML output. We can also verify if the service is active by running:
+
+    $ sudo systemctl status botos-gunicorn
+
+If you don't receive an HTML output, you can check for errors via:
+
+    $ sudo systemctl status botos-gunicorn
+
+or:
+
+    $ cat botos/error.log
+
+If you encountered an error and modified the service, don't forget to run:
+
+    $ sudo systemctl daemon-reload
+    $ sudo systemctl restart botos-gunicorn
+
+so that changes in the service takes effect.
+
+The remaining step we have to do is to integrate Gunicorn with Nginx. Nginx handles incoming requests, and performs web server-related tasks, including serving static files (e.g. images, CSS files). Gunicorn acts as a middleman between the web server and Botos, passing requests received by Nginx to Botos, and responses from Botos to Nginx, which then serves the responses to clients. Learn more about the interplay of Nginx and Gunicorn [here](https://vsupalov.com/gunicorn-and-nginx/).
+
+// WIP
 
 # Troubleshooting
+
+* Running Gunicorn returns an exception: `ModuleNotFoundError: No module named 'django'`.
+
+This is likely caused by having a system-wide installation of Gunicorn. To resolve this, simply uninstall the system-wide Gunicorn installation. Also make sure that you have Gunicorn installed in the virtual environment being used by Botos. This should be the case after running `pipenv install`.
+
+* I've made a mistake writing the systemd service. I've ran `sudo systemctl start botos-gunicorn.socket` or `sudo systemctl start botos-gunicorn.service` again, after modifying the socket and/or service, but the service still does not run successfully.
+
+Systemd is likely not aware of the changes you made to the service. Simply run `sudo systemctl daemon-reload`, and start the socket or service again.
+
+* I've run `curl --unix-socket /run/botos-gunicorn.sock localhost` but I do not receive any output.
+
+There must be a configuration problem. Check that the socket and service are properly configured. You can also check the status of the service by running `sudo systemctl status botos-gunicorn`. Messages may also appear when checking the status that will help us determine the cause of the problem.
