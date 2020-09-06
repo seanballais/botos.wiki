@@ -26,9 +26,9 @@ The next step is to set-up the environment variables that Botos requires. The fo
  * `BOTOS_DATABASE_NAME` - the name of the database that Botos will use
  * `BOTOS_DATABASE_USERNAME` - the username of the user to be used for the Botos database
  * `BOTOS_DATABASE_PASSWORD` - the password of the user to be used for the Botos database
- * `BOTOS_TEST_DATABASE_NAME` - the name of the test database for Botos
+ * `BOTOS_TEST_DATABASE_NAME` - the name of the test database for Botos Tye vaoeue here can be 
  * `BOTOS_SECRET_KEY` - a random string that is used as a secret key by Botos for security purposes
- * `BOTOS_ALLOWED_HOSTS` - a comma-separated list of server addresses that can interact with Botos (e.g. `localhost`, `www.example.com`). Learn more about allowed hosts [here](https://docs.djangoproject.com/en/2.2/ref/settings/#allowed-hosts).
+ * `BOTOS_ALLOWED_HOSTS` - a comma-separated string of host names that can interact with Botos (e.g. `localhost`, `www.example.com`). You should set the value of this to a comma-separated string of `localhost`, `127.0.0.1`, the domain name of the server if available, and the public IP address of the server (you can use the local IP address of the server if you're just serving in a LAN). For example, the value of this environment variable may be `localhost, 127.0.0.1, <domain name if available>, <server IP address>`. Learn more about allowed hosts [here](https://docs.djangoproject.com/en/2.2/ref/settings/#allowed-hosts).
  * `BOTOS_STATIC_ROOT` - set the value of this to `/path/to/Botos/copy/botos/static/`
  * `BOTOS_MEDIA_ROOT` - set the value of this to `/path/to/Botos/copy/botos/media/`
 
