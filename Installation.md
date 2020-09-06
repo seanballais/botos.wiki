@@ -29,17 +29,24 @@ The next step is to set-up the environment variables that Botos requires. The fo
  * `BOTOS_TEST_DATABASE_NAME` - the name of the test database for Botos
  * `BOTOS_SECRET_KEY` - a random string that is used as a secret key by Botos for security purposes
  * `BOTOS_ALLOWED_HOSTS` - a comma-separated list of server addresses that can interact with Botos (e.g. `localhost`, `www.example.com`). Learn more about allowed hosts [here](https://docs.djangoproject.com/en/2.2/ref/settings/#allowed-hosts).
- * `BOTOS_STATIC_ROOT` - set the value of this to `/path/to/Botos/copy/botos/templates/default/static/`
+ * `BOTOS_STATIC_ROOT` - set the value of this to `/path/to/Botos/copy/botos/static/`
  * `BOTOS_MEDIA_ROOT` - set the value of this to `/path/to/Botos/copy/botos/media/`
 
-We must set the environment variables in a file. Later, we will configure Gunicorn to obtain environment variables from this file. A sample environment file is provided in [`botos/env/botos.env.sample`](https://github.com/seanballais/botos/blob/master/botos/env/botos.env.sample). Copy the sample file to the same directory where it is stored, and name the copy, `botos.env`. Modify the file copy with the appropriate values.
+We must set the environment variables in a file. Later, we will configure Gunicorn to obtain environment variables from this file. A sample environment file is provided in [`botos/env/botos.env.sample`](https://github.com/seanballais/botos/blob/master/botos/env/botos.env.sample). Copy the sample file to the same directory where it is stored, and name the copy, `botos.env`. Modify the file copy with the appropriate values. So that we can properly set-up Botos, we will have to source the environment file we by doing the following:
+
+    $ source botos/env/botos.env
 
 Once you have set-up the environment files, you should configure the PostgreSQL database. Run:
 
     $ python manage.py makemigrations
     $ python manage.py migrate
 
-After that, create an admin user. Just run:
+We now then collect our static files in a single folder. So, run the following:
+
+    $ mkdir botos/static
+    $ python manage.py collectstatic
+
+At this point, all our static files will be placed in `/path/to/Botos/copy/botos/static`. After that, create an admin user. Just run:
 
     $ python manage.py createsuperuser
 
@@ -138,9 +145,52 @@ If you encountered an error and modified the service, don't forget to run:
 
 so that changes in the service takes effect.
 
-The remaining step we have to do is to integrate Gunicorn with Nginx. Nginx handles incoming requests, and performs web server-related tasks, including serving static files (e.g. images, CSS files). Gunicorn acts as a middleman between the web server and Botos, passing requests received by Nginx to Botos, and responses from Botos to Nginx, which then serves the responses to clients. Learn more about the interplay of Nginx and Gunicorn [here](https://vsupalov.com/gunicorn-and-nginx/).
+The remaining step we have to do is to configure Nginx. Nginx handles incoming requests, and performs web server-related tasks, including serving static files (e.g. images, CSS files). Gunicorn acts as a middleman between the web server and Botos, passing requests received by Nginx to Botos, and responses from Botos to Nginx, which then serves the responses to clients. Learn more about the interplay of Nginx and Gunicorn [here](https://vsupalov.com/gunicorn-and-nginx/).
 
-// WIP
+We'll start configuring Nginx by creating a server block for Botos in Nginx's `sites-available` directory:
+
+    $ sudo nano /etc/nginx/sites-available/botos
+
+Inside the file, write the following:
+
+    server {
+        listen 80;
+        server_name botos;
+
+        access_log /path/to/Botos/copy/botos/access.log;
+        error_log /path/to/Botos/copy/botos/error.log;
+
+        location = /favicon.ico { access_log off; log_not_found off; }
+        location /static/ {
+            root /path/to/Botos/copy/botos/botos/;
+        }
+        location /media/ {
+            root /path/to/Botos/copy/botos/botos/;
+        }
+
+        location / {
+            include proxy_params;
+            proxy_pass http://unix:/run/botos-gunicorn.sock;
+        }
+    }
+
+Save the file, and close the editor afterwards. We should then delete the default server configuration.
+
+    $ sudo rm /etc/nginx/sites-enabled/default
+
+Next, we will enable the server configuration we have for Botos by running:
+
+    $ sudo ln -s /etc/nginx/sites-available/botos /etc/nginx/sites-enabled
+
+We should test for any configuration errors by running:
+
+    $ sudo nginx -t
+
+If any errors show up, you should fix them before proceeding. Once we are sure that there are no more errors, we should restart Nginx by running:
+
+    $ sudo systemctl restart nginx
+
+At this point, we are done, and should now be able to access Botos through the IP address or domain name (if available) of the server.
 
 # Troubleshooting
 
@@ -155,3 +205,10 @@ Systemd is likely not aware of the changes you made to the service. Simply run `
 * I've run `curl --unix-socket /run/botos-gunicorn.sock localhost` but I do not receive any output.
 
 There must be a configuration problem. Check that the socket and service are properly configured. You can also check the status of the service by running `sudo systemctl status botos-gunicorn`. Messages may also appear when checking the status that will help us determine the cause of the problem.
+
+* I've configured Nginx, and I can access Botos. However, I don't get any images, and the design looks basic.
+
+Check your Nginx configuration to make sure that the `/static/` and `/media/` locations are pointing to the correct directories. You should also check the error logs to help diagnose the problem. You can do so by doing:
+
+    $ tail botos/error.log
+ 
