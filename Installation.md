@@ -32,9 +32,11 @@ The next step is to set-up the environment variables that Botos requires. The fo
  * `BOTOS_STATIC_ROOT` - set the value of this to `/path/to/Botos/copy/botos/static/`
  * `BOTOS_MEDIA_ROOT` - set the value of this to `/path/to/Botos/copy/botos/media/`
 
-We must set the environment variables in a file. Later, we will configure Gunicorn to obtain environment variables from this file. A sample environment file is provided in [`botos/env/botos.env.sample`](https://github.com/seanballais/botos/blob/master/botos/env/botos.env.sample). Copy the sample file to the same directory where it is stored, and name the copy, `botos.env`. Modify the file copy with the appropriate values. So that we can properly set-up Botos, we will have to source the environment file we by doing the following:
+We must set the environment variables in a file. Later, we will configure Gunicorn to obtain environment variables from this file. A sample environment file is provided in [`botos/env/botos.env.sample`](https://github.com/seanballais/botos/blob/master/botos/env/botos.env.sample). Copy the sample file to the same directory where it is stored, and name the copy, `botos.env`. Modify the file copy with the appropriate values. So that we can properly set-up Botos, we will have to export the variables in the environment file we by doing the following:
 
+    $ set -o allexport
     $ source botos/env/botos.env
+    $ set +o allexport
 
 Once you have set-up the environment files, you should configure the PostgreSQL database. Run:
 
@@ -56,9 +58,13 @@ At this point, start a Botos development server to check that we have the system
 
     $ python manage.py runserver
 
-You can access Botos via `http://localhost:8000`. If you accessed the page successfully, you can login to the admin page by entering your admin details in the login page. Note that this development server must not be used during an actual election, as it is only designed for development purposes and cannot handle the load of many voters accessing Botos.
+or, if you're deploying to another machine:
 
-Once we have confirmed that Botos is running properly, we will now configure it so that it is ready for use in production.
+    $ python manage.py runserver 0.0.0.0:8000
+
+You can access Botos via `http://localhost:8000` (or `http://<server IP address>:8000`, if you are deploying to another machine). If you accessed the page successfully, you can login to the admin page by entering your admin details in the login page. Note that this development server must not be used during an actual election, as it is only designed for development purposes and cannot handle the load of many voters accessing Botos. If you can't access Botos and you are deploying to another machine, make sure that port `8000` is open. You should close this after you have confirmed that you can access Botos successfully.
+
+Once we have confirmed that Botos is running properly, we will now configure it so that it is ready for use in production. At this point, make sure that port `80` is open. If you are deploying to another machine and have opened up port `8000`, make sure to close the port (unless you will use port `8000`).
 
 Next step is to create a systemd socket. A systemd socket simply listens for any connections to an IP address and port, or a UNIX domain socket. When there is a connection, the daemon the socket is for is started and the connection handed to it. We can create a socket for Botos by doing first creating a file for the systemd socket.
 
