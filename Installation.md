@@ -168,10 +168,10 @@ Inside the file, write the following:
 
         location = /favicon.ico { access_log off; log_not_found off; }
         location /static/ {
-            root /path/to/Botos/copy/botos/botos/;
+            root /path/to/Botos/copy/botos/;
         }
         location /media/ {
-            root /path/to/Botos/copy/botos/botos/;
+            root /path/to/Botos/copy/botos/;
         }
 
         location / {
