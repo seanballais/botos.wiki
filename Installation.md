@@ -222,4 +222,10 @@ and
 
     $ tail botos/app-error.log
 
- 
+* During voting, the avatars of the candidates are not showing up.
+
+Make sure that the environment variable, `BOTOS_MEDIA_ROOT`, contains the value, `/path/to/Botos/copy/botos/media/`. Also, make sure that the following section exists in the Nginx server block for Botos:
+
+    location /media/ {
+        root /path/to/Botos/copy/botos/;
+    }
