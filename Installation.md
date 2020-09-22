@@ -99,8 +99,8 @@ Inside the file, write the following:
     Group=www-data
     WorkingDirectory=/path/to/Botos/copy/
     ExecStart=/path/to/Botos/virtual/environment/bin/gunicorn \
-              --access-logfile /path/to/Botos/copy/botos/access.log \
-              --error-logfile /path/to/Botos/copy/botos/error.log \
+              --access-logfile /path/to/Botos/copy/botos/app-access.log \
+              --error-logfile /path/to/Botos/copy/botos/app-error.log \
               --workers 3 \
               --bind unix:/run/botos-gunicorn.sock \
               botos.wsgi:application
@@ -142,7 +142,7 @@ If you don't receive an HTML output, you can check for errors via:
 
 or:
 
-    $ cat botos/error.log
+    $ cat botos/app-error.log
 
 If you encountered an error and modified the service, don't forget to run:
 
@@ -163,8 +163,8 @@ Inside the file, write the following:
         listen 80;
         server_name botos;
 
-        access_log /path/to/Botos/copy/botos/access.log;
-        error_log /path/to/Botos/copy/botos/error.log;
+        access_log /path/to/Botos/copy/botos/http-access.log;
+        error_log /path/to/Botos/copy/botos/http-error.log;
 
         location = /favicon.ico { access_log off; log_not_found off; }
         location /static/ {
@@ -216,5 +216,10 @@ There must be a configuration problem. Check that the socket and service are pro
 
 Check your Nginx configuration to make sure that the `/static/` and `/media/` locations are pointing to the correct directories. You should also check the error logs to help diagnose the problem. You can do so by doing:
 
-    $ tail botos/error.log
+    $ tail botos/http-error.log
+
+and
+
+    $ tail botos/app-error.log
+
  
