@@ -20,7 +20,7 @@ The last two commands above will create and activate a virtual environment for B
 
 The next step is to set-up the environment variables that Botos requires. The following environment variables must exist:
 
- * `BOTOS_DEBUG` - must have a value of `0`, since we're deploying Botos.
+ * `BOTOS_DEBUG` - must have a value of `0`, since we're deploying Botos. Setting it to `0` disables debugging mode. This should only be set to `1` during development.
  * `BOTOS_DATABASE_HOST` - the PostgreSQL server host (e.g. `localhost`)
  * `BOTOS_DATABASE_PORT` - the port of the PostgreSQL server (e.g. `5432`)
  * `BOTOS_DATABASE_NAME` - the name of the database that Botos will use
